@@ -1,0 +1,19 @@
+# 你自己的真实目标清单（含私有 IP / 服务器信息），不进仓
+targets.json
+targets.json.bak-*
+targets.json.broken-*
+
+# 采样数据与状态
+data/
+sessions.json
+sessions.json.bak-*
+config.json
+config.json.bak-*
+
+# Python
+__pycache__/
+*.py[cod]
+
+# 日志与原始数据
+*.log
+*.jsonl

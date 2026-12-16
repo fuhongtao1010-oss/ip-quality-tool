@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>线路质量 · 本机实测</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c232c; --line:#2a313c;
+    --fg:#e6edf3; --dim:#8b949e; --dim2:#6e7681;
+    --acc:#58a6ff; --ok:#3fb950; --bad:#f85149; --warn:#d29922;
+    --bench:#a371f7;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+    font:13px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  a{color:var(--acc)}
+  .wrap{max-width:1500px;margin:0 auto;padding:14px 18px 60px}
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;
+    border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px}
+  header h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.3px}
+  header .sub{color:var(--dim);font-size:12px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;
+    background:var(--dim2);margin-right:6px;vertical-align:1px}
+  .dot.run{background:var(--ok);box-shadow:0 0 0 3px rgba(63,185,80,.18);animation:p 2s infinite}
+  .dot.stop{background:var(--dim2)}
+  @keyframes p{50%{opacity:.45}}
+
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    padding:12px 14px;margin-bottom:12px}
+  .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:1.1px;
+    color:var(--dim);margin:0 0 10px;font-weight:600}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .grow{flex:1 1 220px}
+  label{color:var(--dim);font-size:12px;white-space:nowrap}
+  input[type=text],input[type=number],select,textarea{
+    background:var(--panel2);border:1px solid var(--line);color:var(--fg);
+    border-radius:5px;padding:5px 8px;font:inherit;min-width:0}
+  input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{
+    outline:none;border-color:var(--acc)}
+  textarea{width:100%;resize:vertical;font-family:inherit}
+  button{background:var(--panel2);border:1px solid var(--line);color:var(--fg);
+    border-radius:5px;padding:6px 13px;font:inherit;cursor:pointer;transition:.12s}
+  button:hover{border-color:var(--acc);color:var(--acc)}
+  button.primary{background:#1f6feb;border-color:#1f6feb;color:#fff}
+  button.primary:hover{background:#2f81f7;color:#fff}
+  button.danger{background:#b62324;border-color:#b62324;color:#fff}
+  button.danger:hover{background:#d1242f;color:#fff}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.sm{padding:3px 9px;font-size:12px}
+
+  .kv{display:flex;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--dim)}
+  .kv b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+  .big{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--fg)}
+
+  .banner{border-radius:6px;padding:9px 12px;margin-bottom:10px;font-size:12.5px;
+    border:1px solid;display:none}
+  .banner.warn{display:block;background:rgba(210,153,34,.10);border-color:rgba(210,153,34,.5);color:#e3b341}
+  .banner.info{display:block;background:rgba(88,166,255,.09);border-color:rgba(88,166,255,.4);color:#79c0ff}
+
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{padding:7px 7px;text-align:right;border-bottom:1px solid var(--line);
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  .subcell{font-size:10.5px;color:var(--dim);line-height:1.3;margin-top:2px;white-space:nowrap}
+  .failtag{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:8px;
+    background:rgba(248,81,73,.12);color:#ff7b72;border:1px solid rgba(248,81,73,.38);
+    margin-left:5px;vertical-align:middle}
+  th{color:var(--dim);font-weight:600;font-size:11.5px;text-align:right;
+    position:sticky;top:0;background:var(--panel);z-index:2;
+    border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.4px}
+  th:first-child,td:first-child{text-align:left;white-space:normal}
+  tbody tr:hover{background:rgba(88,166,255,.05)}
+  td.name{min-width:210px}
+  .tname{font-weight:600;color:var(--fg)}
+  .tprof{color:var(--dim2);font-size:11.5px;line-height:1.4;margin-top:2px;
+    max-width:330px;white-space:normal}
+  .tip{color:var(--dim2);font-size:11px}
+  .ip{color:var(--dim);font-size:11.5px;margin-left:4px}
+  .role{display:inline-block;font-size:10px;padding:1px 6px;border-radius:9px;
+    border:1px solid var(--line);color:var(--dim);margin-left:6px;vertical-align:1px}
+  .role.benchmark{color:var(--bench);border-color:rgba(163,113,247,.5)}
+  .role.owned{color:var(--ok);border-color:rgba(63,185,80,.45)}
+  .green{color:var(--ok)} .red{color:var(--bad)} .warn{color:var(--warn)}
+  .muted{color:var(--dim2)}
+  .pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px}
+  .pill.g{background:rgba(63,185,80,.14);color:var(--ok);border:1px solid rgba(63,185,80,.4)}
+  .pill.r{background:rgba(248,81,73,.13);color:var(--bad);border:1px solid rgba(248,81,73,.42)}
+  .pill.n{background:rgba(139,148,158,.1);color:var(--dim);border:1px solid var(--line)}
+
+  .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+  .tab{padding:5px 12px;border-radius:16px;border:1px solid var(--line);
+    background:transparent;color:var(--dim);cursor:pointer;font-size:12px}
+  .tab.on{background:rgba(88,166,255,.15);border-color:rgba(88,166,255,.55);color:var(--acc)}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+    padding:10px 12px;margin-bottom:10px}
+  .card .hd{display:flex;justify-content:space-between;align-items:baseline;
+    gap:10px;margin-bottom:6px;flex-wrap:wrap}
+  .card .hd .nm{font-weight:600;font-size:13px}
+  .card .hd .lg{color:var(--dim2);font-size:11px}
+  .cv{width:100%;height:108px;display:block;background:#0b0f14;border-radius:5px;
+    border:1px solid #1e242c}
+  .lg i{display:inline-block;width:10px;height:2px;vertical-align:3px;margin:0 3px 0 8px}
+  .legend{color:var(--dim2);font-size:11px}
+
+  /* ---- v2 一眼区 ---- */
+  .rulebar{background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.32);
+    border-radius:7px;padding:9px 12px;margin:0 0 10px}
+  .rulebar .rt{font-size:12px;font-weight:600;color:#79c0ff;margin-bottom:3px}
+  .rulebar .rl{margin:0;padding-left:19px;color:var(--fg);font-size:12px;line-height:1.65}
+  .rulebar .rl li{margin:0}
+  .rulebar .rl b{color:#79c0ff;font-weight:600}
+  .rulebar .rn{color:var(--dim);font-size:11.5px;margin-top:5px;line-height:1.55}
+  .rulebar .rn b{color:var(--fg)}
+  .eyegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(226px,1fr));gap:10px}
+  .eye{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+    padding:10px 12px 9px;min-width:0;position:relative}
+  .eye.top{border-color:rgba(63,185,80,.65);box-shadow:0 0 0 1px rgba(63,185,80,.22) inset}
+  .eye.ref{background:rgba(163,113,247,.07);border-color:rgba(163,113,247,.4)}
+  .eye .rk{position:absolute;top:8px;right:10px;font-size:10.5px;color:var(--dim2);
+    font-variant-numeric:tabular-nums}
+  .eye .badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:9px;
+    background:rgba(63,185,80,.16);color:var(--ok);border:1px solid rgba(63,185,80,.5);
+    margin-left:6px;vertical-align:1px;font-weight:600;white-space:nowrap}
+  .eye .refnote{display:inline-block;font-size:10px;padding:1px 6px;border-radius:9px;
+    background:rgba(163,113,247,.15);color:var(--bench);border:1px solid rgba(163,113,247,.45);
+    margin-left:6px;vertical-align:1px;white-space:nowrap}
+  .eye .eh{display:flex;align-items:center;gap:7px;padding-right:26px}
+  .eye .eh .sd{width:9px;height:9px;border-radius:50%;flex:0 0 auto;background:var(--dim2)}
+  .eye .eh .nm{font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis}
+  .eye .eh .st{margin-left:auto;color:var(--dim2);font-size:10.5px;flex:0 0 auto;
+    padding-left:6px}
+  .eye.s-ok .sd{background:var(--ok);box-shadow:0 0 0 3px rgba(63,185,80,.16)}
+  .eye.s-loss .sd{background:var(--warn);box-shadow:0 0 0 3px rgba(210,153,34,.16)}
+  .eye.s-down .sd{background:var(--bad);box-shadow:0 0 0 3px rgba(248,81,73,.18)}
+  .eye .lat{font-size:30px;font-weight:600;line-height:1.12;letter-spacing:-.6px;
+    margin:3px 0 2px;font-variant-numeric:tabular-nums}
+  .eye .lat u{text-decoration:none;font-size:12px;font-weight:400;color:var(--dim);
+    margin-left:4px;letter-spacing:0}
+  .eye.s-down .lat{color:var(--bad);font-size:22px}
+  .eye.s-nodata .lat{color:var(--dim2);font-size:22px}
+  .eye .sub{color:var(--dim);font-size:11.5px;line-height:1.5;
+    font-variant-numeric:tabular-nums}
+  .eye .sub b{color:var(--fg);font-weight:600}
+  .eye .sub u{text-decoration:none;font-size:10px;color:var(--dim2);margin-left:1px}
+  .eye .vd{font-size:12.5px;font-weight:600;margin-top:6px;padding-top:6px;
+    border-top:1px dashed var(--line);line-height:1.4}
+  .eye .vd.v-ok{color:var(--ok)} .eye .vd.v-warn{color:var(--warn)}
+  .eye .vd.v-bad{color:var(--bad)} .eye .vd.v-na{color:var(--dim2);font-weight:400}
+  .eye .rt{color:var(--dim2);font-size:10.5px;margin-top:3px;
+    font-variant-numeric:tabular-nums}
+  .dotlg{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 4px 0 10px;
+    vertical-align:0}
+  table.hidgate .gatecol{display:none}
+  /* 统计表阈值上色（只有丢包/抖动两列） */
+  td.cell-g{background:rgba(63,185,80,.15);color:#56d364}
+  td.cell-y{background:rgba(210,153,34,.17);color:#e3b341}
+  td.cell-r{background:rgba(248,81,73,.17);color:#ff7b72}
+  .thlg{display:inline-flex;align-items:center;gap:5px;margin-right:14px;
+    font-size:11.5px;color:var(--dim)}
+  .thlg i{display:inline-block;width:11px;height:11px;border-radius:3px;border:1px solid} 
+
+  /* ---- v3：数据还少 / 热身 / 自动开测 ---- */
+  .shortbadge{display:inline-block;font-size:11px;padding:2px 9px;border-radius:9px;
+    background:rgba(210,153,34,.16);color:#e3b341;border:1px solid rgba(210,153,34,.55);
+    font-weight:600;white-space:nowrap}
+  .eye .shorts{display:inline-block;font-size:10px;padding:1px 6px;border-radius:9px;
+    background:rgba(210,153,34,.14);color:#e3b341;border:1px solid rgba(210,153,34,.45);
+    margin-left:6px;vertical-align:1px;font-weight:600;white-space:nowrap}
+  .eye.warm{border-style:dashed;opacity:.86}
+  .warmbadge{display:inline-block;font-size:11px;padding:2px 9px;border-radius:9px;
+    background:rgba(88,166,255,.15);color:#79c0ff;border:1px solid rgba(88,166,255,.5);
+    font-weight:600;white-space:nowrap}
+  .autobadge{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:9px;
+    background:rgba(248,81,73,.13);color:#ff7b72;border:1px solid rgba(248,81,73,.45);
+    font-weight:600;white-space:nowrap;margin-left:6px}
+  .switchrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .switch{position:relative;display:inline-block;width:42px;height:22px;flex:0 0 auto}
+  .switch input{opacity:0;width:0;height:0}
+  .switch .sl{position:absolute;inset:0;background:#30363d;border-radius:22px;
+    transition:.15s;cursor:pointer;border:1px solid var(--line)}
+  .switch .sl:before{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;
+    background:#8b949e;border-radius:50%;transition:.15s}
+  .switch input:checked + .sl{background:rgba(63,185,80,.35);border-color:rgba(63,185,80,.6)}
+  .switch input:checked + .sl:before{transform:translateX(20px);background:var(--ok)}
+  .switch input:disabled + .sl{opacity:.45;cursor:not-allowed}
+  .autostate{font-size:12px;color:var(--dim)}
+  .autostate b{color:var(--fg)}
+  .warnbox{border-left:3px solid rgba(248,81,73,.65);background:rgba(248,81,73,.06);
+    padding:7px 10px;border-radius:0 6px 6px 0;font-size:11.5px;color:#c9d1d9;
+    line-height:1.6;margin-top:8px}
+  .warnbox b{color:#ff7b72}
+  .errtip{color:#ff7b72;font-size:11.5px;margin-top:4px;display:none}
+  .errtip.on{display:block}
+  .editor tr.rowbad input{border-color:rgba(248,81,73,.7) !important}
+  .tag-new{font-size:9.5px;padding:0 5px;border-radius:7px;border:1px solid rgba(63,185,80,.5);
+    color:var(--ok);margin-left:5px;vertical-align:1px}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:1000px){.grid2{grid-template-columns:1fr}}
+  .foot{color:var(--dim2);font-size:11.5px;text-align:center;margin-top:24px;line-height:1.7}
+  .scroll{overflow:auto;max-height:none}
+  .editor table td{padding:4px 5px}
+  .editor input[type=text],.editor input[type=number]{width:100%;padding:4px 6px}
+  .editor td.c-n input{min-width:130px}
+  .editor td.c-ip input{min-width:110px}
+  .editor td.c-p input{min-width:62px;text-align:right}
+  .editor td.c-r select{min-width:88px}
+  .editor td.c-f input{min-width:230px}
+  details summary{cursor:pointer;color:var(--dim);font-size:12px;user-select:none}
+  details[open] summary{margin-bottom:8px}
+  pre{background:#0b0f14;border:1px solid #1e242c;border-radius:5px;padding:9px;
+    overflow:auto;font:11.5px/1.5 Consolas,"Cascadia Mono",monospace;color:#a5b3c2;
+    max-height:260px;margin:0}
+  .sep{height:1px;background:var(--line);margin:12px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>线路质量 · 本机实测</h1>
+  <span class="sub"><span id="dot" class="dot stop"></span><span id="runState">连接中…</span></span>
+  <span class="sub" id="hdrSession">—</span>
+  <span class="sub" style="margin-left:auto" id="hdrClock">—</span>
+</header>
+<div class="tip" id="hdrNote" style="margin:-6px 0 10px"></div>
+
+<div id="bannerErr" class="banner warn"></div>
+<div id="bannerBoot" class="banner info"></div>
+<div id="bannerStale" class="banner warn"></div>
+<div id="bannerLocal" class="banner warn"></div>
+<div id="bannerNote" class="banner info"></div>
+
+<!-- 一眼区（v2 / v3 加标记） -->
+<div class="panel">
+  <h2>一眼区 · 最新一轮（自动刷新）</h2>
+
+  <div class="rulebar">
+    <div class="rt">排序规则（稳定性优先于延迟 · <span style="color:#e3b341">全程口径</span>）</div>
+    <ol class="rl">
+      <li><b>先比丢包</b>：<b>全程</b>丢包低者在前（打平带：相差 &lt; <b id="rlLoss">0.5</b> 个百分点算打平）</li>
+      <li><b>丢包打平再比抖动</b>：<b>全程</b>抖动低者在前（打平带：相差 &lt; <b id="rlJit">2</b>ms 算打平）</li>
+      <li><b>抖动也打平再比延迟中位</b>：<b>全程</b>延迟中位低的在前</li>
+    </ol>
+    <div class="rn">「全程」= 当前 session <b>全部有效轮</b>（已剔除热身轮与本地异常轮，与下方统计账本同一口径）。
+      测 4 小时就按 4 小时的全部数据排，不是只看最近几轮。
+      <br>第一名标「当前第一」；结论只描述该目标最突出的那一项，不打分、不评级。结论同样吃<b>全程</b>数。
+      <b>本地基准（阿里 223.5.5.5）是标尺，不参加排序、不给结论。</b>
+      <br><span class="muted">卡片<b>大字</b>（最新一轮延迟）和<b>状态点</b>（当前轮通/丢包/中断）仍是「现在」的数，不参与排序。</span></div>
+  </div>
+
+  <div id="bannerWarm" class="banner info"></div>
+  <div id="bannerShort" class="banner warn"></div>
+
+  <div class="row" style="margin:-2px 0 9px">
+    <span class="tip" id="eyeMeta">—</span>
+    <div class="grow"></div>
+    <label>刷新间隔</label>
+    <select id="selRefresh" title="只影响页面自动拉取频率，与采样节拍（固定 10 秒一轮）无关">
+      <option value="5">5 秒</option>
+      <option value="10">10 秒</option>
+      <option value="30">30 秒</option>
+    </select>
+    <span class="legend">
+      <span class="dotlg" style="background:#3fb950"></span>通
+      <span class="dotlg" style="background:#d29922"></span>该轮有丢包
+      <span class="dotlg" style="background:#f85149"></span>中断
+      <span style="margin-left:10px" class="muted">大字 = 最新一轮 ICMP 中位数；小字「全程丢包 / 抖 X ms」是全程数，排序就是拿这两个数比出来的</span>
+    </span>
+  </div>
+  <div class="tip" style="margin:-4px 0 9px">
+    刷新间隔只决定这个页面多久自动拉一次数据，<b>不改变采样</b>：后台永远是约 10 秒一轮，选 30 秒只是看得慢一点。
+  </div>
+  <div class="tip" style="margin-top:-4px;margin-bottom:9px">
+    卡片小字的「<b>全程</b>丢包 <b>X%</b> · 抖 <b>2.3ms</b> · 稳」：<b>全程</b>指本 session 全部有效轮
+    （剔除热身与本地异常轮），与下方账本同一口径；<b>抖</b>的数字是全程抖动（相邻 ping 样本差的平均绝对值），
+    后面的<b>词</b>只是把这个数套进 &lt;5ms 稳 / 5–15ms 有点抖 / &gt;15ms 抖得厉害 三档。
+    <br>排序时：丢包相差 &lt;0.5 个百分点算打平 → 比抖动；<b>抖动相差 &lt;2ms 也算打平</b> → 直接比延迟中位。
+    所以会出现「延迟 288 排在 261 后面」而两张卡抖动都写「稳」的情况——因为两者抖动差不到 2ms，判的是延迟。
+  </div>
+  <div class="eyegrid" id="eyeGrid">
+    <div class="muted" style="font-size:12px">加载中…</div>
+  </div>
+  <div id="eyeNote" class="tip" style="margin-top:8px"></div>
+</div>
+
+<!-- 控制台 -->
+<div class="panel">
+  <h2>测试控制</h2>
+  <div class="row" style="margin-bottom:10px">
+    <div><label>已测时长</label><div class="big" id="dur">--:--:--</div></div>
+    <div><label>轮数</label><div class="big" id="rounds">—</div></div>
+    <div><label>作废轮（本地异常）</label><div class="big" id="abn">—</div></div>
+    <div><label>热身轮（不算数）</label><div class="big" id="warm">—</div></div>
+    <div class="grow"></div>
+    <div><label>一眼区刷新</label><div class="big" id="refresh" style="font-size:15px">—</div></div>
+  </div>
+
+  <div class="row" id="startForm">
+    <label>网络</label>
+    <select id="mLink">
+      <option value="WiFi">WiFi</option>
+      <option value="网线">网线</option>
+      <option value="未登记">未登记</option>
+    </select>
+    <label>TUN</label>
+    <select id="mTun">
+      <option value="false">关</option>
+      <option value="true">开</option>
+    </select>
+    <label>家里正在大下载</label>
+    <select id="mDl">
+      <option value="false">否</option>
+      <option value="true">是</option>
+    </select>
+    <input type="text" id="mNote" class="grow" placeholder="备注（选填，例如：刚重启过路由器）">
+    <button class="primary" id="btnStart">开始测试</button>
+  </div>  <div class="row" id="stopForm" style="display:none">
+    <span class="tip">测试进行中。条件变了（换 WiFi/网线、开关 TUN、开始大下载）请停止后重新开一个 session。</span>
+    <div class="grow"></div>
+    <input type="text" id="nText" style="width:240px" placeholder="中途备注，例如 20:05 开始下载">
+    <button id="btnNote">记一笔</button>
+    <button class="danger" id="btnStop">停止测试</button>
+  </div>
+  <div class="tip" style="margin-top:8px">
+    一次测满 <b id="recMin">30</b> 分钟以上才有参考价值（建议）。开测前：关掉大下载、关掉 TUN、固定 WiFi 或网线，条件变了重开 session。
+  </div>
+
+  <div class="sep"></div>
+  <div class="switchrow">
+    <label class="switch">
+      <input type="checkbox" id="chkAuto">
+      <span class="sl"></span>
+    </label>
+    <label for="chkAuto" style="color:var(--fg);font-weight:600">晚高峰自动开测（默认关）</label>
+    <span class="autostate" id="autoState">—</span>
+  </div>
+  <div class="tip" style="margin-top:6px">
+    打开后：每天 <b>19:55 自动开一轮 session</b>，<b>22:05 自动停</b>。
+    自动开的轮次会在条件登记里如实写「<b>自动开测，条件未登记</b>」，
+    页面上也会挂红标，不会冒充你手动登记的干净条件；你自己手动开的 session 到点<b>不会被停</b>。
+  </div>
+  <div class="warnbox">
+    <b>这不是开机自启。</b>这里只是在程序（这个页面背后的本地服务）<b>正在运行</b>的时候按点开测；
+    程序没开着就什么都不测，也不会自己启动。本工具仍然没有写注册表、没有开机自启项。
+  </div>
+</div>
+
+<!-- 曲线（v2：移到统计表上方） -->
+<div class="panel">
+  <h2>延迟曲线（每目标一条，红点 = 该轮有丢包 / 不通）</h2>
+  <div class="legend" style="margin-bottom:8px">
+    <span class="lg"><i style="background:#58a6ff"></i>ICMP 平均 RTT</span>
+    <span class="lg"><i style="background:#3fb950"></i>TCP 握手</span>
+    <span class="lg"><i style="background:#f85149"></i>丢包 / 中断轮</span>
+    <span class="lg">纵轴按各目标自适应</span>
+  </div>
+  <div id="charts"></div>
+</div>
+
+<!-- 统计 -->
+<div class="panel">
+  <h2>统计账本（口径固定，不产生综合评分）</h2>
+  <div class="row" style="margin-bottom:10px">
+    <label>session</label>
+    <select id="selSession" style="min-width:230px"></select>
+    <label>时段</label>
+    <div class="tabs" id="tabs" style="margin:0">
+      <button class="tab on" data-period="all">全部</button>
+      <button class="tab" data-period="day">白天</button>
+      <button class="tab" data-period="evening">晚高峰 20–22</button>
+      <button class="tab" data-period="night">深夜</button>
+    </div>
+    <div class="grow"></div>
+    <button class="sm" id="btnCsv">导出 CSV</button>
+  </div>
+  <div id="gateNote" class="tip" style="margin-bottom:8px"></div>
+  <div id="statsHeadNote" class="row" style="margin-bottom:8px;gap:8px"></div>
+  <div class="row" style="margin-bottom:8px;gap:0">
+    <span class="thlg">丢包
+      <i style="border-color:rgba(63,185,80,.6);background:rgba(63,185,80,.32)"></i>&lt;1% 绿
+      <i style="border-color:rgba(210,153,34,.6);background:rgba(210,153,34,.34)"></i>1–5% 黄
+      <i style="border-color:rgba(248,81,73,.6);background:rgba(248,81,73,.32)"></i>&gt;5% 红
+    </span>
+    <span class="thlg">抖动
+      <i style="border-color:rgba(63,185,80,.6);background:rgba(63,185,80,.32)"></i>&lt;5ms 绿
+      <i style="border-color:rgba(210,153,34,.6);background:rgba(210,153,34,.34)"></i>5–15ms 黄
+      <i style="border-color:rgba(248,81,73,.6);background:rgba(248,81,73,.32)"></i>&gt;15ms 红
+    </span>
+    <span class="thlg muted" style="margin-left:auto">延迟不做绝对上色（地区差异太大），只参与排序</span>
+  </div>
+  <div class="tip" style="margin:-2px 0 8px">
+    注：上色用的是<b>整个 session 累计</b>（当前时段）；顶部一眼区的<b>排名、结论、卡片小字</b>用的也是
+    <b>全程</b>（本 session 全部有效轮，剔除热身与本地异常轮），两者现在是同一口径。
+    唯一不同的是：卡片<b>大字</b>（最新一轮延迟）和<b>状态点</b>反映的是「现在这一轮」。
+  </div>
+  <div class="scroll">
+    <table id="tbl" class="hidgate">
+      <thead><tr>
+        <th>目标 / 静态画像</th>
+        <th>有效轮</th>
+        <th>延迟中位 ms</th>
+        <th>P95 ms</th>
+        <th>P99 ms</th>
+        <th>平均 ms</th>
+        <th>抖动 ms</th>
+        <th>丢包 %</th>
+        <th>连丢 / 突发</th>
+        <th>可用率 %</th>
+        <th>最长中断 s</th>
+        <th>TCP 中位 ms</th>
+        <th>TCP 失败 %</th>
+        <th class="gatecol">过关线</th>
+      </tr></thead>
+      <tbody id="tbody"><tr><td colspan="14" class="muted">加载中…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="legend" style="margin-top:8px">
+    延迟／抖动／丢包都只取 ICMP（ping 6 发，每轮取中位数）；TCP 握手耗时单列，不与 ICMP 混算。
+    抖动 = 同一轮内相邻 ping 样本延迟差的平均绝对值。可用率 = 通轮数 / 有效轮数，已剔除本地异常轮与热身轮。
+    过关线列只在时段选「晚高峰」时出现（见 <a href="#" id="lnkGate" style="display:none">切到晚高峰</a>）。
+    <br>v3 起每个 session 头部 2 分钟算热身：原始数据照存，但不进统计、单独计数；整屏会标「热身中，数据不算数」。
+  </div>
+</div>
+
+<!-- 对比 -->
+<div class="panel">
+  <h2>两目标并排对比（同一 session / 同一时段）</h2>
+  <div class="row" style="margin-bottom:10px">
+    <label>A</label><select id="cmpA" style="min-width:220px"></select>
+    <label>B</label><select id="cmpB" style="min-width:220px"></select>
+    <button class="sm" id="btnCmp">对比</button>
+  </div>
+  <div class="scroll"><table id="cmpTbl"><tbody></tbody></table></div>
+</div>
+
+<!-- 目标管理 -->
+<div class="panel">
+  <details>
+    <summary>目标列表管理（targets.json，改完点保存）</summary>
+    <div class="editor">
+      <table id="tgtTbl">
+        <thead><tr>
+          <th>名称</th><th>IP</th><th>TCP 端口</th><th>角色</th><th>备注（静态画像）</th><th></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="row" style="margin-top:8px">
+        <button class="sm" id="btnAddTgt">+ 加一条</button>
+        <button class="sm primary" id="btnSaveTgt">保存目标列表</button>
+        <span class="tip">端口留空 = 只测 ICMP。角色决定谁当「本地基准」：标尺不通则整轮作废。必须保留且只能有一条标尺。</span>
+      </div>
+      <div class="errtip" id="tgtErr"></div>
+      <div class="tip" style="margin-top:6px">
+        改完保存只对<b>下一次新开的 session</b> 生效，正在跑的那轮继续用它开测时的目标快照，不会被打断、不会改历史数据。
+      </div>
+    </div>
+  </details>
+  <details style="margin-top:8px">
+    <summary>采样参数与过关线（config.json）</summary>
+    <div class="row">
+      <label>每轮周期 s</label><input type="number" id="cPeriod" min="5" max="120" step="1" style="width:80px">
+      <label>ICMP 发数</label><input type="number" id="cIcmp" min="1" max="20" step="1" style="width:70px">
+      <label>ping 超时 ms</label><input type="number" id="cPingTmo" min="200" max="5000" step="100" style="width:90px">
+      <label>TCP 次数</label><input type="number" id="cTcpTries" min="1" max="10" step="1" style="width:70px">
+      <label>TCP 超时 ms</label><input type="number" id="cTcpTmo" min="200" max="10000" step="100" style="width:90px">
+      <label>热身分钟</label><input type="number" id="cWarm" min="0" max="60" step="1" style="width:70px">
+      <label>满多少分钟算够</label><input type="number" id="cMinValid" min="0" max="600" step="5" style="width:80px">
+      <label>过关时段</label>
+      <select id="cGatePeriod">
+        <option value="evening">晚高峰 20–22</option>
+        <option value="day">白天</option>
+        <option value="night">深夜</option>
+        <option value="all">全部时段</option>
+      </select>
+      <label>丢包阈值 %</label><input type="number" id="cGateLoss" min="0" max="100" step="0.5" style="width:80px">
+      <button class="sm primary" id="btnSaveCfg">保存参数</button>
+    </div>
+    <div class="tip" style="margin-top:6px">
+      默认每轮 10 秒、ICMP 6 发取中位、TCP 3 次取中位（这是工单口径，不建议改）。改完下次开 session 生效。
+      注意：Windows 的 ping.exe 每发之间固定约 1 秒间隔，发数越多单轮耗时越长。
+      <br>「热身分钟」= 每个 session 头部多久的数据不算数（默认 2 分钟，与 <code>local_abnormal</code> 一样整轮剔除，但单独计数）；
+      「满多少分钟算够」= 不满这个时长，一眼区排名与结论统一挂「数据还少，先别当真」（默认 30 分钟）。
+    </div>
+  </details>
+  <details style="margin-top:8px">
+    <summary>最近一轮明细（每目标同场结果）</summary>
+    <div class="scroll"><table id="roundTbl"><tbody><tr><td class="muted">—</td></tr></tbody></table></div>
+  </details>
+  <details style="margin-top:8px">
+    <summary>原始数据样例（最近 3 行 JSONL）</summary>
+    <pre id="rawSample">—</pre>
+  </details>
+</div>
+
+<div class="foot">
+  所有数据只存在本机 <code>data\</code>（程序目录下），不上传任何地方 · 本工具不改系统代理 / DNS / 驱动 / 自启<br>
+  测的是「从这台机器到目标 IP」的线路质量，不是 IP 干净度，也不做任何 A/B/C 评级。
+</div>
+</div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const state = { session: null, period: "all", cfg: null, sessions: [], series: null,
+                lastState: null, lastStats: null, lastStatsSession: null, timer: 0, started: null, running: false,
+                pickedSession: null, followSession: null, cfgFilled: false,
+                cmpA: null, cmpB: null, targetsEdit: [], eye: null, eyeOk: null,
+                refreshSec: 10, autoFilled: false, targetDirty: false };
+
+const fmt = (v, d = 1) => (v === null || v === undefined || Number.isNaN(v)) ? "—"
+  : (d === 0 ? String(Math.round(v)) : Number(v).toFixed(d));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// 显示名以「活动目标表」为准：目标改过名，历史/在跑的这轮也按新名显示。
+// 只换标签，数字与 target_id 一律不动；匹配不到（目标已删除）就退回快照里的旧名。
+function dname(r) {
+  const live = (state.lastState && state.lastState.targets) || [];
+  const hit = live.find((t) => r.target_id && t.id === r.target_id)
+    || live.find((t) => r.ip && t.ip === r.ip && (t.tcp_port || null) === (r.tcp_port || null));
+  return (hit && hit.name) || r.name || r.target_id || r.ip || "—";
+}
+function dprofile(r) {
+  const live = (state.lastState && state.lastState.targets) || [];
+  const hit = live.find((t) => r.target_id && t.id === r.target_id)
+    || live.find((t) => r.ip && t.ip === r.ip && (t.tcp_port || null) === (r.tcp_port || null));
+  return (hit && hit.profile) || r.profile || "";
+}
+const fmtDur = (sec) => {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+  const m = String(Math.floor(sec % 3600 / 60)).padStart(2, "0");
+  const s = String(sec % 60).padStart(2, "0");
+  return `${h}:${m}:${s}`;
+};
+const gateCls = (g) => g === "green" ? "green" : g === "red" ? "red" : "muted";
+const AUTO_BADGE = "自动开测 · 条件未登记";
+
+// v3.1：卡片上的抖动小数。位数按量级自适应——小的抖动（<1ms）多给一位，
+// 不然 CF 0.57 和布法罗 0.62 都被印成「0.6 / 0.6」又看不出高下了；
+// 另外守住三个词的分界（5 / 15），绝不让「印出来的数」和「旁边的词」互相打脸
+// （例如 15.01 若印成 15.0，读者会以为该是「有点抖」，而实际判定是「抖得厉害」）。
+const JITTER_STABLE_BELOW = 5.0;    // < 5ms  稳
+const JITTER_SHAKY_ABOVE = 15.0;    // > 15ms 抖得厉害
+
+const fmtJitter = (v) => {
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+  const n = Number(v);
+  if (n === 0) return "0.0";
+  const dp = n < 1 ? 2 : 1;
+  let s = n.toFixed(dp);
+  // 位数不够、四舍五入后跨过了分界线时，多给一位，保证数词一致
+  const crosses = (x) => (n < JITTER_STABLE_BELOW && x >= JITTER_STABLE_BELOW)
+    || (n > JITTER_STABLE_BELOW && x <= JITTER_STABLE_BELOW)
+    || (n <= JITTER_SHAKY_ABOVE && x > JITTER_SHAKY_ABOVE)
+    || (n > JITTER_SHAKY_ABOVE && x <= JITTER_SHAKY_ABOVE);
+  if (crosses(Number(s))) s = n.toFixed(dp + 1);
+  return s;
+};
+const TCP_REASON_NAMES = {
+  timeout: "超时", rst: "RST", refused: "拒绝",
+  unreachable: "不可达", local_err: "本机", other: "其他",
+};
+const TCP_ROUND_NAMES = {
+  timeout: "TCP超时", rst: "TCP重置", refused: "TCP拒连",
+  unreachable: "TCP不可达", local_err: "TCP本机错", other: "TCP其他",
+};
+const TCP_REASON_ORDER = ["timeout", "rst", "refused", "unreachable", "local_err", "other"];
+
+function tcpFailTooltip(r) {
+  if (!r || !r.tcp_tries) return "";
+  const bd = r.tcp_fail_breakdown || {};
+  const pct = r.tcp_fail_pct_breakdown || {};
+  const lines = TCP_REASON_ORDER.map((k) =>
+    `${TCP_REASON_NAMES[k]}: ${bd[k] || 0} 次 (${fmt(pct[k] ?? 0, 1)}%)`
+  );
+  const errs = r.tcp_sample_errors || [];
+  if (errs.length) lines.push("样本错误: " + errs.join(" | "));
+  return lines.join("\n");
+}
+
+function formatTcpFailCompare(r) {
+  if (!r || (!r.tcp_port && !r.tcp_tries)) return "—";
+  if (!r.tcp_fails) return "无失败";
+  const bd = r.tcp_fail_breakdown || {};
+  const pct = r.tcp_fail_pct_breakdown || {};
+  const items = TCP_REASON_ORDER
+    .filter((k) => (bd[k] || 0) > 0)
+    .sort((a, b) => (bd[b] || 0) - (bd[a] || 0))
+    .map((k) => `${TCP_REASON_NAMES[k]} ${fmt(pct[k] ?? 0, 1)}% (${bd[k]}次)`);
+  return items.length ? items.join(" · ") : "—";
+}
+const pillHtml = (row) => {
+  if (row.gate === "green") return `<span class="pill g">绿 · ≤${fmt(row.gate_max ?? state.cfg?.gate?.loss_pct_max, 1)}%</span>`;
+  if (row.gate === "red") return `<span class="pill r">红 · 超线</span>`;
+  return `<span class="pill n">不在过关时段</span>`;
+};
+
+// ------------------------------------------------------------- 一眼区（v2 / v3 加标记）
+const EYE_STATE = { ok: "通", loss: "该轮有丢包", down: "中断", nodata: "暂无数据" };
+const eyeCls = (s) => s === "ok" ? "s-ok" : s === "loss" ? "s-loss"
+  : s === "down" ? "s-down" : "s-nodata";
+
+function applyShortBadges(d) {
+  // 「数据还少，先别当真」：不满 30 分钟时，排名与结论旁统一挂，满 30 分钟自动去掉
+  const short = !!(d && d.data_short);
+  const text = (d && d.data_short_badge) || "数据还少，先别当真";
+  const mins = d && d.min_valid_minutes ? d.min_valid_minutes : 30;
+  $("#bannerShort").className = short ? "banner warn" : "banner warn";
+  $("#bannerShort").style.display = short ? "block" : "none";
+  if (short) {
+    const measured = d.measured_sec ? Math.floor(d.measured_sec / 60) : 0;
+    $("#bannerShort").innerHTML = `⚠ <b>${esc(text)}</b> —— 这个 session 还没测满 <b>${esc(mins)}</b> 分钟` +
+      `（已测有效时长约 ${measured} 分钟，热身那几分钟不算）。数字照常显示，但排名和结论现在只能当参考。`;
+  }
+}
+
+function applyWarmBanner(d) {
+  const warm = !!(d && d.warmup && d.warmup.active);
+  $("#bannerWarm").className = "banner info";
+  $("#bannerWarm").style.display = warm ? "block" : "none";
+  if (warm) {
+    $("#bannerWarm").innerHTML = `🌡 <b>${esc(d.warmup.text || "热身中，数据不算数")}</b> —— ` +
+      `session 头部 ${esc(d.warmup.minutes)} 分钟是热身（约前 12 轮），已整轮剔除、不进统计，` +
+      `单独记在「热身」计数里。卡片数字只是让你看见它在动，<b>不排名、不下结论</b>。`;
+  }
+  $("#rounds").classList.toggle("warn", warm);
+}
+
+function renderEye(d) {
+  const grid = $("#eyeGrid");
+  state.lastEye = d || null;   // 留一份最近一次快照，方便对账/排障（不参与任何计算）
+  if (!d || d.error) {
+    grid.innerHTML = `<div class="muted" style="font-size:12px">还没有数据。点上方「开始测试」。</div>`;
+    $("#eyeMeta").textContent = "—";
+    $("#eyeNote").textContent = "";
+    applyWarmBanner(null);
+    applyShortBadges(null);
+    return;
+  }
+  applyWarmBanner(d);
+  applyShortBadges(d);
+  const rows = d.targets || [];
+  // 规则条上的两个打平带直接取后端下发的值，页面数字与判定不会各写一套
+  const rr = d.rank_rule || {};
+  if (rr.loss_tie_pct !== undefined) $("#rlLoss").textContent = String(rr.loss_tie_pct);
+  if (rr.jitter_tie_ms !== undefined) $("#rlJit").textContent = String(rr.jitter_tie_ms);
+  const shortText = d.data_short ? (d.data_short_badge || "数据还少，先别当真") : "";
+  const isWarm = !!(d.warmup && d.warmup.active);
+  const vdCls = (v) => v === "丢包太多" ? "v-bad" : (v === "丢包偏高" || v === "快，但丢包偏高"
+    || v === "抖得厉害") ? "v-warn" : (v === "稳" || v === "又快又稳") ? "v-ok" : "v-na";
+  grid.innerHTML = rows.length ? rows.map((r) => {
+    const big = r.state === "down" ? "中断"
+      : ((r.latency_median_ms ?? r.latency_ms) === null || (r.latency_median_ms ?? r.latency_ms) === undefined) ? "—"
+        : `${fmt(r.latency_median_ms ?? r.latency_ms, 1)}<u>ms</u>`;
+    const loss = (r.session_loss_pct === null || r.session_loss_pct === undefined)
+      ? "—" : fmt(r.session_loss_pct, 1) + "%";
+    const jt = r.jitter_word || "—";
+    // v3.1：抖动除了词，把排序真正用的那个小数也印出来，方便对账
+    // v3.2：数值改用全程口径（session_jitter_ms），与排名/结论一致
+    const jitNum = fmtJitter(r.session_jitter_ms);
+    const jitTxt = jitNum === "—" ? `<b>—</b> · <b>${esc(jt)}</b>`
+      : `<b>${jitNum}<u>ms</u></b> · <b>${esc(jt)}</b>`;
+    const isRef = r.role === "benchmark";
+    const badge = isRef
+      ? `<span class="refnote">标尺，不参评</span>`
+      : (r.is_first ? `<span class="badge">当前第一</span>` : "");
+    // v3：「数据还少」挂在排名/结论旁（基准卡也挂，因为它也是「结论」栏）
+    const shortTag = shortText ? `<span class="shorts">${esc(shortText)}</span>` : "";
+    const rk = (r.rank && !isRef) ? `<span class="rk">第 ${r.rank} 名${shortText ? " · 仅供参考" : ""}</span>` : "";
+    const verdict = r.verdict
+      ? `<div class="vd ${vdCls(r.verdict)}">${esc(r.verdict)}${shortTag}</div>`
+      : (isWarm && r.not_ranked_note
+        // 热身期：连基准卡也只写「热身中，数据不算数」，不能拿「标尺，不参评」盖过去
+        ? `<div class="vd v-na">${esc(r.not_ranked_note)}${shortTag}</div>`
+        : (isRef ? `<div class="vd v-na">标尺，不参评${shortTag}</div>`
+          : (r.not_ranked_note ? `<div class="vd v-na">${esc(r.not_ranked_note)}${shortTag}</div>` : "")));
+    return `<div class="eye ${eyeCls(r.state)}${r.is_first && !isRef && !isWarm ? " top" : ""}${isRef ? " ref" : ""}${isWarm ? " warm" : ""}">
+      ${rk}
+      <div class="eh"><span class="sd"></span><span class="nm">${esc(dname(r))}</span>${badge}
+        <span class="st">${esc(EYE_STATE[r.state] || "")}</span></div>
+      <div class="lat">${big}</div>
+      <div class="sub">全程丢包 <b>${loss}</b> · 抖 ${jitTxt}</div>
+      ${verdict}
+    </div>`;
+  }).join("") : `<div class="muted" style="font-size:12px">目标列表为空。</div>`;
+
+  const tail = d.round_ts ? (d.round_ts.slice(11, 19)) : "—";
+  $("#eyeMeta").textContent =
+    `第 ${d.round ?? "—"} 轮 · ${tail}${d.period_label ? " · " + d.period_label : ""}` +
+    (d.running ? "" : " · session 已停止") +
+    (isWarm ? " · 热身中" : "") +
+    (d.auto && d.auto.is_auto ? " · 自动开测" : "");
+
+  const notes = [];
+  if (d.round_is_abnormal) notes.push("最近一轮被判「本地网络异常」（本地基准不通），已跳过，卡片显示的是上一轮有效数据。");
+  if (!d.running && rows.length) notes.push("这个 session 已停止，卡片不再变化；要测新的就点「开始测试」。");
+  if (d.auto && d.auto.is_auto) notes.push("这一轮是 19:55 自动开的：条件没登记（自动开测，条件未登记），看数字时把这一点算进去。");
+  $("#eyeNote").textContent = notes.join(" ");
+}
+
+async function pollEye() {
+  if (!lock("eye")) return;                       // 上一轮还在飞就跳过，不叠请求
+  try {
+    const session = $("#selSession")?.value || state.pickedSession || "";
+    const q = new URLSearchParams({ window: "10" });
+    if (session) q.set("session", session);
+    let d;
+    try { d = await api("/api/latest?" + q.toString()); } catch (e) {
+      // 接口这次没答上来：保留上一次渲染，别把一眼区抹白
+      if (!state.eye) {
+        $("#eyeGrid").innerHTML = `<div class="muted" style="font-size:12px">一眼区接口不可用。</div>`;
+      }
+      return;
+    }
+    if (d && d.error === "not_found") {
+      // 服务端还是 v1（没有 /api/latest）：页面已更新但进程未重启
+      $("#eyeGrid").innerHTML = `<div class="muted" style="font-size:12px">` +
+        `服务端进程还是旧版本（没有 /api/latest 接口）。页面已更新，` +
+        `重启一次服务（stop.bat 再 start.bat）后一眼区才有数据；重启不会丢已采集的数据。</div>`;
+      $("#eyeMeta").textContent = "待重启生效";
+      $("#eyeNote").textContent = "";
+      return;
+    }
+    state.eye = d;
+    renderEye(d);
+    // 若后台运行状态或当前运行 session 发生变化（如另一标签页或定时自动开停），同步刷新控制区状态
+    if (typeof d.running === "boolean" && (d.running !== state.running || (d.running && d.session && d.session !== state.session))) {
+      pollState();
+    }
+  } finally {
+    unlock("eye");
+  }
+}
+
+function applyGateVisibility(applies) {
+  $("#tbl").classList.toggle("hidgate", !applies);
+  $("#lnkGate").style.display = applies ? "none" : "inline";
+}
+
+// 统计表阈值上色（用户定的口径：丢包 <1 绿 / 1–5 黄 / >5 红；抖动 <5 绿 / 5–15 黄 / >15 红）
+const lossColor = (v) => v < 1 ? "cell-g" : v <= 5 ? "cell-y" : "cell-r";
+const jitterColor = (v) => v < 5 ? "cell-g" : v <= 15 ? "cell-y" : "cell-r";
+
+async function api(path, opts) {
+  const r = await fetch(path, Object.assign({ cache: "no-store" }, opts || {}));
+  const ct = r.headers.get("Content-Type") || "";
+  if (ct.includes("application/json")) {
+    const data = await r.json();
+    if (!r.ok && !data.error) data.error = "http_" + r.status;
+    return data;
+  }
+  if (!r.ok) throw new Error(path + " -> " + r.status);
+  return await r.text();
+}
+
+// ------------------------------------------------------------- status poll
+// v3.1 刷新即恢复：状态区（在跑 / 已测时长 / 轮数 / 条件登记 / 备注）只依赖很快的
+// /api/state，先拿到先渲染；较慢的账本类接口（stats / series / latest / raw）在后面
+// 异步补齐。任何一条没回来或报错时一律保留上一次显示的数字，绝不写 0——
+// 旧版把「这次 /api/stats 没拿到」直接当成「这个 session 没数据」清零，
+// 刷新页面就会看到时长归零、轮数变 0、条件登记变「—」，像被重置了一样。
+const inflight = Object.create(null);
+function lock(key) { if (inflight[key]) return false; inflight[key] = true; return true; }
+function unlock(key) { inflight[key] = false; }
+
+function sessionHdrText(sess, autoStarted) {
+  const m = sess.meta || {};
+  const tri = (v, yes, no) => (v === null || v === undefined) ? "未登记" : (v ? yes : no);
+  return `${esc(sess.id)} · ${esc(m.link || "未登记")} · TUN ${tri(m.tun, "开", "关")}`
+    + ` · 大下载 ${tri(m.downloading, "是", "否")}`
+    + (autoStarted ? `<span class="autobadge">${esc(AUTO_BADGE)}</span>` : "");
+}
+
+function hdrNoteText(sess, autoStarted) {
+  if (autoStarted) return "开测条件：自动开测，条件未登记（这轮不是手动开的，网络/TUN/下载情况都没登记）";
+  const note = (sess.meta || {}).note;
+  return note ? "开测备注：" + note : "";
+}
+
+function renderInterrupted(d) {
+  const el = $("#bannerBoot");
+  if (!el) return;
+  const eng = d.engine || {};
+  const li = d.last_interrupted;
+  if (eng.running || !li) { el.style.display = "none"; return; }
+  showBanner("#bannerBoot", "info",
+    "后台服务重启过（本次启动 " + esc(String((d.process || {}).started_at || "").replace("T", " ").slice(0, 19))
+    + " · PID " + esc(String((d.process || {}).pid ?? "?")) + "），采样线程随旧进程一起结束。"
+    + "最近这一轮 <b>" + esc(li.id) + "</b> 已按 " + esc(String(li.ended_at || "").slice(11, 19))
+    + " 的最后一条记录归档，<b>已采到的原始数据一条没丢</b>；现在是「已中断」，不是「没测过」。"
+    + '<button class="btn" id="btnResume" style="margin-left:8px">续跑这一轮</button>'
+    + '<button class="btn" id="btnDismissBoot" style="margin-left:6px">知道了</button>');
+  const rb = $("#btnResume");
+  if (rb) rb.addEventListener("click", resumeSession);
+  const db = $("#btnDismissBoot");
+  if (db) db.addEventListener("click", () => { el.style.display = "none"; });
+}
+
+async function resumeSession() {
+  const li = (state.lastState || {}).last_interrupted;
+  if (!li) return;
+  const btn = $("#btnResume");
+  if (btn) { btn.disabled = true; btn.textContent = "续跑中…"; }
+  let r;
+  try {
+    r = await api("/api/session/resume", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session: li.id }),
+    });
+  } catch (e) { r = { error: "http_error", message: String(e) }; }
+  if (r.error) {
+    showBanner("#bannerBoot", "warn", "续跑失败：" + esc(r.message || r.error)
+      + " 已经采到的数据没有被改动。");
+    if (btn) { btn.disabled = false; btn.textContent = "续跑这一轮"; }
+    return;
+  }
+  state.pickedSession = li.id;
+  state.followSession = li.id;
+  await pollState();
+}
+
+async function pollState() {
+  let d;
+  try { d = await api("/api/state"); }
+  catch (e) {
+    // 服务没答话：只说没响应，已经显示过的数字一个都不动
+    $("#hdrClock").textContent = "服务未响应";
+    if (!state.lastState) $("#runState").textContent = "连接中…";
+    return;
+  }
+  state.lastState = d;
+  state.cfg = d.config;
+  state.sessions = d.sessions || [];
+  const eng = d.engine || {};
+  const s = eng.session;
+  state.running = !!eng.running;
+  state.session = s ? s.id : null;
+
+  $("#dot").className = "dot " + (eng.running ? "run" : "stop");
+  $("#runState").textContent = eng.running ? "测试中"
+    : (s ? "已停止" : (d.last_interrupted ? "已中断" : "未开始"));
+  $("#hdrClock").textContent = "本机时间 " + new Date().toLocaleTimeString("zh-CN", { hour12: false });
+  $("#recMin").textContent = d.config?.recommended_minutes ?? 30;
+  fillAutoForm(d);
+  renderInterrupted(d);
+  // 服务端版本落后的明确提示：页面已经是 v3，进程还是 v2.x
+  const stale = !d.version || d.version === "1.0" || !String(d.version).startsWith("3");
+  if (stale) {
+    showBanner("#bannerStale", "warn",
+      "⚠ 页面已经是 <b>v3</b>，但后台进程还是旧版本（v" + esc(d.version || "?") + "）。"
+      + "下面这些 v3 功能要<b>重启一次服务</b>才生效：加 IP 的实时校验提示之外的后端校验、"
+      + "6 发中位口径、热身剔除、数据还少标记、晚高峰自动开测。"
+      + "重启方式：<code>stop.bat</code> 再 <code>start.bat</code>（不会丢已采到的数据）。"
+      + "正在跑的 session 会按旧口径继续到结束，不打断。");
+  } else {
+    $("#bannerStale").style.display = "none";
+  }
+
+  // 立即同步开始/停止表单、计数与报错（不等待较慢的 /api/stats 全量扫描）
+  $("#startForm").style.display = eng.running ? "none" : "flex";
+  $("#stopForm").style.display = eng.running ? "flex" : "none";
+  $("#btnStart").disabled = !!eng.running;
+  if (state.running && eng.last_error) {
+    showBanner("#bannerErr", "warn", "引擎报错（已跳过该轮，测试继续）：<br><code>" + esc(String(eng.last_error).slice(0, 600)) + "</code>");
+  } else {
+    $("#bannerErr").style.display = "none";
+  }
+  if (s) {
+    // 条件登记 + 备注先按 /api/state 里的 session 记录恢复，不等慢接口
+    const autoOn = !!(s.auto_started || s.trigger === "auto");
+    $("#hdrSession").innerHTML = sessionHdrText(s, autoOn);
+    $("#hdrNote").textContent = hdrNoteText(s, autoOn);
+    const notes = s.notes || [];
+    if (notes.length) {
+      showBanner("#bannerNote", "info", "session 中途备注：<br>" + notes.map((n) =>
+        esc((n.ts || "").slice(11, 19)) + " · " + esc(n.text)).join("<br>"));
+    }
+  }
+  if (s && eng.running) {
+    $("#dur").textContent = fmtDur(eng.duration_sec);
+    $("#rounds").textContent = eng.round_seq ?? 0;
+  }
+  renderRound(eng);
+  fillConfigForm(d.config);
+
+  // session 选择器：尊重用户手动选的，只有新 session 开始或首次加载才自动跟随
+  const sel = $("#selSession");
+  sel.innerHTML = state.sessions.map((x) => {
+    const live = !x.ended_at;
+    const auto = x.auto_started || x.trigger === "auto";
+    return `<option value="${esc(x.id)}">${esc(x.id)}${live ? " · 进行中" : ""} · ${esc(x.meta?.link || "")}${auto ? " · 自动开测" : ""}</option>`;
+  }).join("");
+  if (!state.sessions.length) sel.innerHTML = `<option value="">（还没有 session）</option>`;
+  if (state.session && state.session !== state.followSession) {
+    state.followSession = state.session;
+    state.pickedSession = state.session;   // 新开的 session 自动切过去
+  }
+  const pick = state.pickedSession;
+  if (pick && [...sel.options].some((o) => o.value === pick)) sel.value = pick;
+  else if (sel.options.length) sel.value = sel.options[0].value;
+  state.pickedSession = sel.value;
+
+  // 账本 / 曲线 / 一眼区在后面慢慢补，不把状态区卡住
+  slowRefresh(sel.value);
+}
+
+let slowWanted = undefined;
+async function slowRefresh(session) {
+  if (inflight.slow) { slowWanted = session; return; }   // 正在跑：记下目标，跑完补一次
+  lock("slow");
+  try {
+    const res = await statsFor(session, state.period);
+    const st = res.data;
+    if (st) { state.lastStats = st; state.lastStatsSession = session; }  // 只在本轮真拿到时覆盖
+    if (st && st.session) {
+      $("#dur").textContent = fmtDur(st.session.duration_sec);
+      $("#rounds").textContent = st.session.rounds;
+      $("#abn").textContent = st.session.local_abnormal_rounds;
+      $("#warm").textContent = st.session.warmup_rounds ?? 0;
+      const autoOn = !!st.session.auto_started;
+      $("#hdrSession").innerHTML = sessionHdrText(st.session, autoOn);
+      $("#hdrNote").textContent = hdrNoteText(st.session, autoOn);
+      state.started = new Date(st.session.started_at);
+      renderStats(st);
+      const note = st.session.notes || [];
+      if (note.length) {
+        showBanner("#bannerNote", "info", "session 中途备注：<br>" + note.map((n) =>
+          esc((n.ts || "").slice(11, 19)) + " · " + esc(n.text)).join("<br>"));
+      } else {
+        $("#bannerNote").style.display = "none";
+      }
+    } else if (res.answered) {
+      // 只有服务端明确答复「这个 session 没有数据」时才归零
+      $("#dur").textContent = "00:00:00";
+      $("#rounds").textContent = "0";
+      $("#abn").textContent = "0";
+      $("#warm").textContent = "0";
+      $("#hdrSession").textContent = "—";
+      $("#hdrNote").textContent = "";
+      $("#bannerLocal").style.display = "none";
+      $("#tbody").innerHTML = `<tr><td colspan="14" class="muted">还没有数据。点上方「开始测试」。</td></tr>`;
+    } else {
+      // 超时 / 网络错：保留上一次显示，只说明还在等，别把数字抹掉
+      showBanner("#bannerLocal", "warn",
+        "账本接口这次没答上来（服务忙或还在算上一轮）。上面的时长与轮数按最近一次成功结果保留，"
+        + "后台采样与已存数据不受影响，稍后自动重试。");
+    }
+    // 失败时只沿用「同一个 session」的上一次结果，避免切了 session 还渲染旧账
+    const ctx = st || (state.lastStatsSession === session ? state.lastStats : null);
+    await refreshCmpOptions(ctx);
+    syncCompareCheckboxes();
+    await refreshSeries(ctx);
+    await compare();
+    await pollEye();
+  } finally {
+    unlock("slow");
+    const pending = slowWanted;
+    slowWanted = undefined;
+    if (pending !== undefined && pending !== session) slowRefresh(pending);
+  }
+}
+
+function fillConfigForm(cfg) {
+  if (!cfg || state.cfgFilled) return;
+  state.cfgFilled = true;
+  $("#cPeriod").value = cfg.round_period_sec ?? 10;
+  $("#cIcmp").value = cfg.icmp_count ?? 6;
+  $("#cPingTmo").value = cfg.ping_timeout_ms ?? 1000;
+  $("#cTcpTries").value = cfg.tcp_tries ?? 3;
+  $("#cTcpTmo").value = cfg.tcp_timeout_ms ?? 2000;
+  $("#cWarm").value = cfg.warmup_minutes ?? 2;
+  $("#cMinValid").value = cfg.min_valid_minutes ?? 30;
+  $("#cGatePeriod").value = cfg.gate?.period ?? "evening";
+  $("#cGateLoss").value = cfg.gate?.loss_pct_max ?? 5;
+}
+
+// ------------------------------------------------------------- 自动开测开关
+function fillAutoForm(d) {
+  const a = d?.auto;
+  if (!a) {
+    // 服务端还是 v2/v2.2（没有自动开测模块）：说清楚，别留个死开关让人乱点
+    $("#autoState").innerHTML = "服务端进程还是旧版本（没有自动开测模块）。"
+      + "重启一次服务（<code>stop.bat</code> 再 <code>start.bat</code>）后这个开关才生效；"
+      + "重启不会丢掉已经采到的数据。";
+    $("#chkAuto").disabled = true;
+    return;
+  }
+  $("#chkAuto").disabled = false;
+  const chk = $("#chkAuto");
+  chk.checked = !!a.enabled;
+  if (!state.autoFilled) { state.autoFilled = true; }
+  const nowHm = new Date().toTimeString().slice(0, 5);
+  let txt;
+  if (!a.enabled) {
+    txt = `现在：<b>关</b>。打开后每天 <b>${esc(a.start)}</b> 自动开、<b>${esc(a.stop)}</b> 自动停（仅本服务运行期间）。`;
+  } else if (a.in_window) {
+    txt = a.ran_today
+      ? `现在：<b>开</b> · 窗口内（${esc(a.start)}–${esc(a.stop)}），今天这一轮<b>已经自动开过</b>。`
+      : `现在：<b>开</b> · 窗口内（${esc(a.start)}–${esc(a.stop)}），今天还没自动开。`;
+  } else {
+    txt = `现在：<b>开</b> · 不在窗口内（${esc(a.start)}–${esc(a.stop)}），下一轮自动开测：<b>${esc((a.next_start || "").replace("T", " ").slice(0, 16))}</b>。`;
+  }
+  $("#autoState").innerHTML = txt;
+}
+
+async function toggleAuto(enabled) {
+  $("#chkAuto").disabled = true;
+  const r = await api("/api/auto", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+  $("#chkAuto").disabled = false;
+  if (r.error) {
+    alert("保存自动开测开关失败：" + (r.message || r.error));
+    $("#chkAuto").checked = !enabled;
+    return;
+  }
+  state.autoFilled = false;
+  await pollState();
+}
+
+function showBanner(sel, cls, html) {
+  const b = $(sel);
+  b.className = "banner " + cls;
+  b.style.display = "block";
+  b.innerHTML = html;
+}
+
+// 返回 {answered: 服务端是否答话, data: 有效统计或 null}
+// answered=false 表示超时/网络错/服务没响应：调用方要保留上一次数字，不能归零。
+async function statsFor(session, period) {
+  if (!session) return { answered: true, data: null };
+  const q = new URLSearchParams({ session, period });
+  let d;
+  try { d = await api("/api/stats?" + q.toString()); } catch (e) { return { answered: false, data: null }; }
+  if (d.error) return { answered: true, data: null };
+  // 本地异常轮提示
+  if (d.session.local_abnormal_rounds > 0) {
+    showBanner("#bannerLocal", "warn", `⚠ 本 session 里有 <b>${d.session.local_abnormal_rounds}</b> 轮被判为「本地网络异常」` +
+      `（本地基准 223.5.5.5 不通）：这些轮已从统计中剔除，<b>不算目标的账</b>。原始数据仍然保存。`);
+  } else {
+    $("#bannerLocal").style.display = "none";
+  }
+  return { answered: true, data: d };
+}
+
+function renderStats(d) {
+  const g = d.gate;
+  applyGateVisibility(!!g.applies);
+  $("#gateNote").innerHTML = g.applies
+    ? `<span class="warn">过关线生效中：${esc(g.period_label)} 丢包 ≤ ${fmt(g.loss_pct_max, 1)}% 标绿，超过标红。其余数字原样呈现，不合成总分。</span>`
+    : `<span class="muted">当前时段「${esc(d.period_label)}」不看过关线，整列已隐藏；切到「${esc(g.period_label)}」才会出现红绿判定。</span>`;
+
+  // v3：不满 30 分钟时，账本表头也挂「数据还少，先别当真」（数字照常显示）
+  const short = !!d.session.data_short;
+  const shortText = d.session.data_short_badge || "数据还少，先别当真";
+  const warmN = d.session.warmup_rounds || 0;
+  let headNote = "";
+  if (short) headNote += `<span class="shortbadge">${esc(shortText)}</span> `;
+  if (warmN > 0) headNote += `<span class="warmbadge">已剔除 ${warmN} 轮热身</span> `;
+  $("#statsHeadNote").innerHTML = headNote;
+
+  if (!d.rows.length) {
+    $("#tbody").innerHTML = `<tr><td colspan="14" class="muted">该时段暂无数据。</td></tr>`;
+    return;
+  }
+  $("#tbody").innerHTML = d.rows.map((r) => {
+    const chk = `<input type="checkbox" class="cmp-chk" data-tid="${esc(r.target_id)}" title="勾选参与下方两目标对比" style="margin-right:6px;vertical-align:-1px;cursor:pointer">`;
+    if (r.no_data) {
+      return `<tr><td class="name"><div class="tname">${chk}${esc(dname(r))}</div>
+        <div class="tprof">${esc(dprofile(r))}</div></td>
+        <td colspan="13" class="muted">该时段无数据</td></tr>`;
+    }
+    const lossTxt = r.loss_pct === null ? "—" : fmt(r.loss_pct, 1);
+    const lossCell = r.loss_pct === null ? "" : lossColor(r.loss_pct);
+    const jitCell = r.jitter === null ? "" : jitterColor(r.jitter);
+    const avail = r.availability_pct === null ? "—" : fmt(r.availability_pct, 1);
+    const availCls = (r.availability_pct !== null && r.availability_pct < 99) ? "warn" : "";
+    const outCls = r.max_outage_sec > 0 ? "warn" : "";
+    const mcl = r.max_consecutive_loss;
+    const burstPct = r.burst_loss_rounds_pct;
+    const burstRounds = r.burst_loss_rounds || 0;
+    const mclTip = mcl == null ? ""
+      : `全程单轮最大连续丢包 ${mcl} 发；连续丢包(>=2发)轮次 ${burstRounds}/${r.valid_rounds} (${fmt(burstPct, 1)}%)`;
+    const mclHtml = mcl == null ? `<span class="muted">—</span>`
+      : (mcl === 0 ? `<span class="muted">0</span>`
+        : (mcl >= 2
+          ? `<span class="${mcl >= 3 ? "red" : "warn"}">${mcl} 发</span><div class="subcell">突发 ${fmt(burstPct, 1)}%</div>`
+          : `<span>1 发</span><div class="subcell muted">突发 0%</div>`));
+    const hasTcp = !!(r.tcp_port || r.tcp_tries);
+    const tcpFailVal = (!hasTcp || r.tcp_fail_pct === null) ? "—" : fmt(r.tcp_fail_pct, 1);
+    const tcpTip = hasTcp ? tcpFailTooltip(r) : "";
+    const tcpSub = (hasTcp && (r.tcp_fail_pct || 0) > 0 && r.tcp_fail_summary)
+      ? `<div class="subcell">${esc(r.tcp_fail_summary)}</div>` : "";
+    return `<tr>
+      <td class="name">
+        <div class="tname">${chk}${esc(dname(r))}<span class="role ${esc(r.role)}">${
+          r.role === "benchmark" ? "标尺" : r.role === "owned" ? "自有" : "候选"}</span></div>
+        <div class="ip">${esc(r.ip)}${r.tcp_port ? ":" + r.tcp_port : " · 只测 ICMP"}</div>
+        <div class="tprof">${esc(dprofile(r))}</div>
+      </td>
+      <td>${r.valid_rounds}${r.excluded_rounds ? `<span class="muted" style="font-size:11px"> (+${r.excluded_rounds}作废)</span>` : ""}${r.warmup_rounds ? `<span class="muted" style="font-size:11px"> (${r.warmup_rounds}热身)</span>` : ""}</td>
+      <td>${fmt(r.latency_median)}</td>
+      <td>${fmt(r.latency_p95)}</td>
+      <td>${fmt(r.latency_p99 ?? r.p99_ms)}</td>
+      <td class="muted">${fmt(r.latency_mean)}</td>
+      <td class="${jitCell}">${fmt(r.jitter)}</td>
+      <td class="${lossCell}">${lossTxt}</td>
+      <td title="${esc(mclTip)}">${mclHtml}</td>
+      <td class="${availCls}">${avail}</td>
+      <td class="${outCls}">${fmt(r.max_outage_sec, 1)}</td>
+      <td>${fmt(r.tcp_median)}</td>
+      <td class="${r.tcp_fail_pct ? "red" : "muted"}" title="${esc(tcpTip)}">${tcpFailVal}${tcpSub}</td>
+      <td class="gatecol">${pillHtml(r)}</td>
+    </tr>`;
+  }).join("");
+  $("#tbody").querySelectorAll(".cmp-chk").forEach((cb) => cb.addEventListener("change", () => {
+    const tid = cb.dataset.tid;
+    if (cb.checked) {
+      if (state.cmpA !== tid && state.cmpB !== tid) {
+        state.cmpA = state.cmpB || tid;
+        state.cmpB = tid;
+      }
+    } else if (state.cmpA === tid) {
+      state.cmpA = state.cmpB;
+    } else if (state.cmpB === tid) {
+      state.cmpB = state.cmpA;
+    }
+    if (state.cmpA && [...$("#cmpA").options].some((o) => o.value === state.cmpA)) $("#cmpA").value = state.cmpA;
+    if (state.cmpB && [...$("#cmpB").options].some((o) => o.value === state.cmpB)) $("#cmpB").value = state.cmpB;
+    syncCompareCheckboxes();
+    compare();
+  }));
+  syncCompareCheckboxes();
+}
+
+function syncCompareCheckboxes() {
+  document.querySelectorAll("#tbody .cmp-chk").forEach((cb) => {
+    cb.checked = (cb.dataset.tid === state.cmpA || cb.dataset.tid === state.cmpB);
+  });
+}
+
+// ------------------------------------------------------------- charts
+async function refreshSeries(st) {
+  const session = $("#selSession").value;
+  if (!session) { $("#charts").innerHTML = ""; return; }
+  const q = new URLSearchParams({ session, period: state.period });
+  let d;
+  try { d = await api("/api/series?" + q.toString()); } catch (e) { return; }
+  state.series = d.series || {};
+  const host = $("#charts");
+  const ids = Object.keys(state.series);
+  if (!ids.length) { host.innerHTML = `<div class="muted" style="font-size:12px">该时段暂无曲线数据。</div>`; return; }
+  const targets = (st?.rows?.length ? st.rows.map((r) => ({ id: r.target_id, name: dname(r), ip: r.ip, tcp_port: r.tcp_port })) : (state.lastState?.targets || []));
+  const byId = Object.fromEntries(targets.map((t) => [t.id, t]));
+  host.innerHTML = ids.map((id) => {
+    const t = byId[id] || {};
+    const s = state.series[id];
+    const okPct = s.points.length ? (s.points.filter((p) => p.ok).length / s.points.length * 100) : null;
+    return `<div class="card">
+      <div class="hd">
+        <div class="nm">${esc(t.name || id)} <span class="muted" style="font-weight:400">${esc(t.ip || "")}${t.tcp_port ? ":" + t.tcp_port : ""}</span></div>
+        <div class="lg">${s.points.length} 点 · 通 ${fmt(okPct, 1)}%</div>
+      </div>
+      <canvas class="cv" data-id="${esc(id)}"></canvas>
+    </div>`;
+  }).join("");
+  requestAnimationFrame(() => {
+    document.querySelectorAll("#charts canvas").forEach((cv) => {
+      const id = cv.dataset.id;
+      drawChart(cv, state.series[id], !!(byId[id]?.tcp_port));
+    });
+  });
+}
+
+function drawChart(cv, series, hasTcp) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth || 600, H = cv.clientHeight || 108;
+  cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr);
+  const c = cv.getContext("2d");
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, W, H);
+  const pts = (series?.points) || [];
+  const padL = 42, padR = 8, padT = 8, padB = 14;
+  const iw = W - padL - padR, ih = H - padT - padB;
+
+  if (!pts.length) {
+    c.fillStyle = "#6e7681"; c.font = "11px sans-serif";
+    c.fillText("无数据", padL, H / 2); return;
+  }
+
+  const vals = [];
+  pts.forEach((p) => { if (p.rtt !== null) vals.push(p.rtt); if (hasTcp && p.tcp !== null) vals.push(p.tcp); });
+  let maxV = vals.length ? Math.max(...vals) : 100;
+  let minV = vals.length ? Math.min(...vals) : 0;
+  maxV = Math.max(maxV * 1.12, minV + 5);
+  minV = Math.max(0, minV - (maxV - minV) * 0.15);
+  const X = (i) => padL + (pts.length === 1 ? iw / 2 : i * iw / (pts.length - 1));
+  const Y = (v) => padT + ih - (v - minV) / (maxV - minV) * ih;
+
+  // 网格
+  c.strokeStyle = "#1b222b"; c.lineWidth = 1;
+  c.font = "10px Consolas,monospace"; c.fillStyle = "#5c6672";
+  for (let i = 0; i <= 3; i++) {
+    const v = minV + (maxV - minV) * i / 3;
+    const y = Math.round(Y(v)) + .5;
+    c.beginPath(); c.moveTo(padL, y); c.lineTo(W - padR, y); c.stroke();
+    c.fillText(v.toFixed(0), 4, y + 3);
+  }
+  // 丢包竖带 + 红点
+  pts.forEach((p, i) => {
+    if (!p.ok || (p.loss || 0) > 0) {
+      const x = X(i);
+      c.fillStyle = "rgba(248,81,73,.10)";
+      c.fillRect(x - 1.5, padT, 3, ih);
+    }
+  });
+
+  // v3：热身段画一块灰底，并标注「热身不算数」
+  const warmIdx = pts.map((p, i) => (p.warm ? i : -1)).filter((i) => i >= 0);
+  if (warmIdx.length) {
+    const x0 = X(warmIdx[0]), x1 = X(warmIdx[warmIdx.length - 1]);
+    c.fillStyle = "rgba(139,148,158,.10)";
+    c.fillRect(x0 - 2, padT, Math.max(3, x1 - x0 + 4), ih);
+    c.fillStyle = "#6e7681"; c.font = "9.5px sans-serif";
+    c.fillText("热身", Math.min(x0 + 3, W - 40), padT + 9);
+  }
+
+  const line = (key, color, width) => {
+    c.strokeStyle = color; c.lineWidth = width; c.lineJoin = "round";
+    c.beginPath();
+    let started = false;
+    pts.forEach((p, i) => {
+      const v = p[key];
+      if (v === null || v === undefined) { started = false; return; }
+      const x = X(i), y = Y(v);
+      if (!started) { c.moveTo(x, y); started = true; } else c.lineTo(x, y);
+    });
+    c.stroke();
+  };
+  if (hasTcp) line("tcp", "rgba(63,185,80,.75)", 1);
+  line("rtt", "#58a6ff", 1.4);
+
+  pts.forEach((p, i) => {
+    if (!p.ok || (p.loss || 0) > 0) {
+      c.fillStyle = "#f85149";
+      c.beginPath();
+      const y = p.rtt !== null ? Y(p.rtt) : (padT + ih);
+      c.arc(X(i), y, 2.2, 0, Math.PI * 2); c.fill();
+    }
+  });
+
+  const first = (pts[0].t || "").slice(11, 19), last = (pts[pts.length - 1].t || "").slice(11, 19);
+  c.fillStyle = "#5c6672"; c.font = "10px Consolas,monospace";
+  c.fillText(first, padL, H - 3);
+  const tw = c.measureText(last).width;
+  c.fillText(last, W - padR - tw, H - 3);
+}
+
+// ------------------------------------------------------------- compare
+async function refreshCmpOptions(st) {
+  const targets = (st?.rows?.length ? st.rows.map((r) => ({ id: r.target_id, name: dname(r) })) : (state.lastState?.targets || []));
+  const set = (sel, cur) => {
+    const v = cur ?? sel.value;
+    sel.innerHTML = targets.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+    if (v && [...sel.options].some((o) => o.value === v)) sel.value = v;
+    else if (sel.options.length) sel.value = sel.options[0].value;
+  };
+  set($("#cmpA"), state.cmpA);
+  set($("#cmpB"), state.cmpB);
+  if (targets.length > 1 && $("#cmpB").value === $("#cmpA").value && !state.cmpB) {
+    $("#cmpB").value = targets[1].id;
+  }
+  state.cmpA = $("#cmpA").value; state.cmpB = $("#cmpB").value;
+}
+
+async function compare() {
+  const session = $("#selSession").value;
+  const a = $("#cmpA").value, b = $("#cmpB").value;
+  state.cmpA = a; state.cmpB = b;
+  if (!session || !a || !b) return;
+  const q = new URLSearchParams({ session, period: state.period });
+  const d = await api("/api/stats?" + q.toString());
+  const ra = d.rows.find((r) => r.target_id === a);
+  const rb = d.rows.find((r) => r.target_id === b);
+  if (!ra || !rb) { $("#cmpTbl").innerHTML = `<tbody><tr><td class="muted">该时段没有这两条目标的数据。</td></tr></tbody>`; return; }
+  const rowsSpec = [
+    ["实测通轮 / 有效轮", (r) => `${r.ok_rounds} / ${r.valid_rounds}`],
+    ["延迟中位数 ms", (r) => fmt(r.latency_median)],
+    ["P95 ms", (r) => fmt(r.latency_p95)],
+    ["P99 ms", (r) => fmt(r.latency_p99 ?? r.p99_ms)],
+    ["平均数 ms", (r) => fmt(r.latency_mean)],
+    ["抖动 ms", (r) => fmt(r.jitter)],
+    ["丢包 %", (r) => fmt(r.loss_pct, 1)],
+    ["最大连续丢包 / 突发轮", (r) => r.max_consecutive_loss == null ? "—"
+      : `${r.max_consecutive_loss} 发 / 突发 ${fmt(r.burst_loss_rounds_pct, 1)}% (${r.burst_loss_rounds || 0}轮)`],
+    ["可用率 %", (r) => fmt(r.availability_pct, 1)],
+    ["最长连续中断 s", (r) => fmt(r.max_outage_sec, 1)],
+    ["TCP 中位数 ms", (r) => fmt(r.tcp_median)],
+    ["TCP P95 ms", (r) => fmt(r.tcp_p95)],
+    ["TCP 失败 %", (r) => fmt(r.tcp_fail_pct, 1)],
+    ["TCP 失败原因分布", (r) => formatTcpFailCompare(r)],
+    ["作废轮（本地异常）", (r) => String(r.excluded_rounds)],
+  ];
+  const better = (key, x, y, lowerBetter = true) => {
+    const vx = x?.[key], vy = y?.[key];
+    if (vx === null || vy === null || vx === undefined || vy === undefined) return ["", ""];
+    if (vx === vy) return ["", ""];
+    const ax = lowerBetter ? vx < vy : vx > vy;
+    return ax ? ["green", "muted"] : ["muted", "green"];
+  };
+  const html = rowsSpec.map(([label, fn]) => {
+    let ca = "", cb = "";
+    if (label.startsWith("延迟中位")) [ca, cb] = better("latency_median", ra, rb);
+    if (label.startsWith("P95") && !label.startsWith("TCP")) [ca, cb] = better("latency_p95", ra, rb);
+    if (label.startsWith("P99") && !label.startsWith("TCP")) [ca, cb] = better("latency_p99", ra, rb);
+    if (label.startsWith("抖动")) [ca, cb] = better("jitter", ra, rb);
+    if (label.startsWith("丢包")) [ca, cb] = better("loss_pct", ra, rb);
+    if (label.startsWith("最大连续丢包")) [ca, cb] = better("max_consecutive_loss", ra, rb);
+    if (label.startsWith("可用率")) [ca, cb] = better("availability_pct", ra, rb, false);
+    if (label.startsWith("最长")) [ca, cb] = better("max_outage_sec", ra, rb);
+    return `<tr><td>${esc(label)}</td><td class="${ca}">${esc(fn(ra))}</td><td class="${cb}">${esc(fn(rb))}</td></tr>`;
+  }).join("");
+  $("#cmpTbl").innerHTML = `<thead><tr><th>指标（${esc(d.period_label)}，仅本 session）</th>
+      <th>${esc(ra.name)}</th><th>${esc(rb.name)}</th></tr></thead><tbody>${html}</tbody>`;
+}
+
+// ------------------------------------------------------------- targets editor
+function renderTargets(targets) {
+  const tb = $("#tgtTbl tbody");
+  tb.innerHTML = targets.map((t, i) => `<tr data-i="${i}">
+    <td class="c-n"><input type="text" data-f="name" value="${esc(t.name)}" placeholder="名字（留空就用 IP）"></td>
+    <td class="c-ip"><input type="text" data-f="ip" value="${esc(t.ip)}" placeholder="例如 223.5.5.5"></td>
+    <td class="c-p"><input type="number" data-f="tcp_port" value="${t.tcp_port ?? ""}" placeholder="空=ICMP" min="1" max="65535"></td>
+    <td class="c-r"><select data-f="role">
+      <option value="benchmark"${t.role === "benchmark" ? " selected" : ""}>标尺</option>
+      <option value="owned"${t.role === "owned" ? " selected" : ""}>自有</option>
+      <option value="candidate"${t.role === "candidate" ? " selected" : ""}>候选</option>
+    </select></td>
+    <td class="c-f"><input type="text" data-f="profile" value="${esc(t.profile || "")}" placeholder="备注（选填，静态画像）"></td>
+    <td><button class="sm" data-del="${i}">删</button></td>
+  </tr>`).join("");
+  tb.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
+    const i = +b.dataset.del;
+    state.targetsEdit.splice(i, 1);
+    state.targetDirty = true;
+    renderTargets(state.targetsEdit);
+    validateTargets();
+  }));
+  tb.querySelectorAll("input,select").forEach((el) => el.addEventListener("input", () => {
+    const tr = el.closest("tr"), i = +tr.dataset.i, f = el.dataset.f;
+    state.targetsEdit[i][f] = el.value;
+    state.targetDirty = true;
+    validateTargets();
+  }));
+  tb.querySelectorAll("input,select").forEach((el) => el.addEventListener("change", () => {
+    const tr = el.closest("tr"), i = +tr.dataset.i, f = el.dataset.f;
+    state.targetsEdit[i][f] = el.value;
+    state.targetDirty = true;
+    validateTargets();
+  }));
+  validateTargets();
+  $("#tgtErr").className = "errtip";
+  $("#tgtErr").textContent = "";
+}
+
+// 前端先自己查一遍 IP / 端口（后端还会再查一次，两道关）
+const IPV4_RE = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const IPV6_RE = /^[0-9a-fA-F:]+$/;
+
+function checkIpText(raw) {
+  const ip = String(raw ?? "").trim();
+  if (!ip) return "IP 不能为空。";
+  if (/\s/.test(ip)) return "IP 里有空格，请删掉。";
+  if (ip.startsWith("-")) return "IP 不能以 - 开头。";
+  if (ip.includes("/")) return "IP 不要带掩码（不要写 /24），只填地址。";
+  if (IPV4_RE.test(ip)) return "";
+  if (ip.startsWith("[") && ip.endsWith("]")) {
+    const inner = ip.slice(1, -1);
+    if (inner.includes(":") && IPV6_RE.test(inner)) return "";
+  }
+  if (ip.includes(":") && IPV6_RE.test(ip)) return "";
+  return `IP「${ip}」格式不对：IPv4 要 4 段数字（如 223.5.5.5，每段 0–255），IPv6 要 8 组十六进制（如 2400:3200::1）。`;
+}
+
+// 逐行校验，返回第一条错误的提示文字（空字符串 = 全对）
+function validateTargets() {
+  let firstErr = "";
+  let benchCount = 0;
+  document.querySelectorAll("#tgtTbl tbody tr").forEach((tr) => {
+    const g = (f) => tr.querySelector(`[data-f="${f}"]`)?.value ?? "";
+    const ipErr = checkIpText(g("ip"));
+    const portRaw = String(g("tcp_port")).trim();
+    let portErr = "";
+    if (portRaw !== "") {
+      const n = Number(portRaw);
+      if (!Number.isInteger(n) || n < 1 || n > 65535) {
+        portErr = `TCP 端口「${portRaw}」不对，只能是 1–65535 的整数，或者留空只测 ICMP。`;
+      }
+    }
+    if (g("role") === "benchmark") benchCount++;
+    const rowErr = ipErr || portErr;
+    tr.classList.toggle("rowbad", !!rowErr);
+    if (rowErr && !firstErr) {
+      const idx = [...tr.parentNode.children].indexOf(tr) + 1;
+      firstErr = `第 ${idx} 条：${rowErr}`;
+    }
+  });
+  if (!firstErr && benchCount === 0) {
+    firstErr = "必须保留一条「标尺」（本地基准，通常 223.5.5.5）。";
+  }
+  if (!firstErr && benchCount > 1) {
+    firstErr = "「标尺」只能有一条，请把多余的改成「自有」或「候选」。";
+  }
+  const box = $("#tgtErr");
+  box.className = firstErr ? "errtip on" : "errtip";
+  box.textContent = firstErr;
+  return firstErr;
+}
+
+async function loadTargets() {
+  const d = await api("/api/targets");
+  state.targetsEdit = d.targets || [];
+  state.targetDirty = false;
+  renderTargets(state.targetsEdit);
+}
+
+async function saveTargets() {
+  const rows = [...document.querySelectorAll("#tgtTbl tbody tr")].map((tr, i) => {
+    const g = (f) => tr.querySelector(`[data-f="${f}"]`)?.value ?? "";
+    const portRaw = String(g("tcp_port")).trim();
+    return {
+      id: state.targetsEdit[i]?.id || "",
+      name: g("name"), ip: g("ip").trim(),
+      tcp_port: portRaw === "" ? null : Number(portRaw),
+      role: g("role"), profile: g("profile"),
+    };
+  });
+  const bad = validateTargets();
+  if (bad) { alert("保存失败：" + bad); return; }
+  const r = await api("/api/targets", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ targets: rows }),
+  });
+  if (r.error) { alert("保存失败：" + (r.message || r.error)); return; }
+  state.targetDirty = false;
+  alert(r.session_running
+    ? "已保存。正在跑的那轮 session 用旧列表继续（不打断）；下次新开 session 才用这份新列表。"
+    : "已保存。下一次开 session 生效。");
+  await loadTargets();
+  await pollState();
+}
+
+// ------------------------------------------------------------- actions
+$("#btnStart").addEventListener("click", async () => {
+  const meta = {
+    link: $("#mLink").value,
+    tun: $("#mTun").value === "true",
+    downloading: $("#mDl").value === "true",
+    note: $("#mNote").value,
+  };
+  $("#btnStart").disabled = true;
+  const r = await api("/api/session/start", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ meta, note: meta.note }),
+  });
+  if (r.error) {
+    if (r.error === "already_running") {
+      const sid = r.session?.id ? `（${r.session.id}）` : "";
+      alert(`当前已有测试正在进行中${sid}，无需重复开始；如需重开请先点击「停止测试」。`);
+      await pollState();
+      return;
+    }
+    alert("无法开始：" + (r.message || r.error));
+    $("#btnStart").disabled = false;
+    return;
+  }
+  state.session = r.session.id;
+  $("#mNote").value = "";
+  await pollState();
+});
+
+$("#btnStop").addEventListener("click", async () => {
+  $("#btnStop").disabled = true;
+  await api("/api/session/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  $("#btnStop").disabled = false;
+  await pollState();
+});
+
+$("#btnNote").addEventListener("click", async () => {
+  const t = $("#nText").value.trim();
+  if (!t) return;
+  await api("/api/session/note", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t }) });
+  $("#nText").value = "";
+  await pollState();
+});
+
+document.querySelectorAll("#tabs .tab").forEach((tab) => tab.addEventListener("click", () => {
+  document.querySelectorAll("#tabs .tab").forEach((x) => x.classList.remove("on"));
+  tab.classList.add("on");
+  state.period = tab.dataset.period;
+  pollState();
+}));
+
+$("#lnkGate").addEventListener("click", (e) => {
+  e.preventDefault();
+  const t = document.querySelector('#tabs .tab[data-period="evening"]');
+  if (t) { t.click(); }
+});
+
+$("#selSession").addEventListener("change", () => {
+  state.pickedSession = $("#selSession").value;
+  pollState();
+});
+$("#btnCmp").addEventListener("click", compare);
+$("#cmpA").addEventListener("change", () => { state.cmpA = $("#cmpA").value; syncCompareCheckboxes(); compare(); });
+$("#cmpB").addEventListener("change", () => { state.cmpB = $("#cmpB").value; syncCompareCheckboxes(); compare(); });
+$("#btnAddTgt").addEventListener("click", () => {
+  state.targetsEdit.push({ name: "", ip: "", tcp_port: null, role: "candidate", profile: "" });
+  renderTargets(state.targetsEdit);
+});
+$("#btnSaveTgt").addEventListener("click", saveTargets);
+$("#btnCsv").addEventListener("click", () => {
+  const q = new URLSearchParams({ session: $("#selSession").value, period: state.period });
+  window.location.href = "/api/export.csv?" + q.toString();
+});
+$("#btnSaveCfg").addEventListener("click", async () => {
+  const payload = {
+    round_period_sec: Number($("#cPeriod").value),
+    icmp_count: Number($("#cIcmp").value),
+    ping_timeout_ms: Number($("#cPingTmo").value),
+    tcp_tries: Number($("#cTcpTries").value),
+    tcp_timeout_ms: Number($("#cTcpTmo").value),
+    warmup_minutes: Number($("#cWarm").value),
+    min_valid_minutes: Number($("#cMinValid").value),
+    gate: { period: $("#cGatePeriod").value, loss_pct_max: Number($("#cGateLoss").value) },
+  };
+  const r = await api("/api/config", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload) });
+  if (r.error) { alert("保存失败：" + (r.message || r.error)); return; }
+  state.cfgFilled = false;
+  alert("参数已保存，下次开始 session 生效。");
+  await pollState();
+});
+
+// 一眼区刷新间隔：只存本地（localStorage），只影响页面拉取频率，不改采样
+$("#selRefresh").addEventListener("change", () => {
+  const v = Number($("#selRefresh").value);
+  if (!REFRESH_ALLOWED.includes(v)) return;
+  saveRefreshSec(v);
+  state.timer = 0;
+  $("#refresh").textContent = v + "s";
+  pollEye();
+});
+
+// 晚高峰自动开测开关
+$("#chkAuto").addEventListener("change", () => toggleAuto($("#chkAuto").checked));
+
+// 原始样例
+async function loadRaw() {
+  if (!lock("raw")) return;
+  try {
+    const s = $("#selSession").value;
+    try {
+      const d = await api("/api/raw/sample?lines=3" + (s ? "&session=" + encodeURIComponent(s) : ""));
+      $("#rawSample").textContent = (d.lines || []).map((x) => JSON.stringify(x)).join("\n") || "—";
+    } catch (e) { /* 这次没拿到就留着上一次的样张 */ }
+  } finally {
+    unlock("raw");
+  }
+}
+
+// 最近一轮明细
+function renderRound(eng) {
+  const r = eng?.last_round;
+  const tb = $("#roundTbl");
+  const icmpN = (r && r.targets && r.targets[0] && (r.targets[0].icmp_rtts || []).length) || 6;
+  const head = `<thead><tr><th>目标</th><th>ICMP ${icmpN} 发 (ms)</th><th>中位</th><th>丢包</th><th>TCP 握手 (ms)</th><th>TCP 中位</th><th>判定</th></tr></thead>`;
+  if (!r || !r.targets) {
+    tb.innerHTML = head + `<tbody><tr><td class="muted">还没有跑完一轮。</td></tr></tbody>`;
+    return;
+  }
+  if (!r.targets.length) {
+    tb.innerHTML = head + `<tbody><tr><td class="muted">这一轮没有目标结果。</td></tr></tbody>`;
+    return;
+  }
+  const rows = r.targets.map((t) => {
+    const ic = (t.icmp_rtts || []).map((x) => x === null ? "✕" : fmt(x, 0)).join(" · ");
+    const tc = t.tcp_rtts ? (t.tcp_rtts || []).map((x) => x === null ? "✕" : fmt(x, 0)).join(" · ") : "—";
+    const warmTag = r.warmup ? `<span class="tag-new">热身</span>` : "";
+    const bd = t.tcp_fail_breakdown || {};
+    const errTip = (t.tcp_sample_errors || []).join(" | ");
+    const failTags = TCP_REASON_ORDER
+      .filter((k) => (bd[k] || 0) > 0)
+      .map((k) => `<span class="failtag" title="${esc(errTip)}">${esc(TCP_ROUND_NAMES[k])}×${bd[k]}</span>`)
+      .join("");
+    return `<tr><td style="text-align:left">${esc(dname(t))}${warmTag}</td>
+      <td class="muted">${esc(ic)}</td>
+      <td>${fmt(t.icmp_median_ms, 1)}</td>
+      <td class="${(t.loss_pct || 0) > 0 ? "red" : ""}">${fmt(t.loss_pct, 0)}%</td>
+      <td class="muted">${esc(tc)}</td>
+      <td>${fmt(t.tcp_median_ms, 1)}</td>
+      <td>${t.ok ? '<span class="pill g">通</span>' : '<span class="pill r">断</span>'}${failTags}</td></tr>`;
+  }).join("");
+  tb.innerHTML = head + `<tbody>${rows}</tbody>`;
+}
+
+// 倒计时：只有一眼区按用户选的间隔局部刷新，整页不再全量刷新
+// v3：刷新间隔可在 5/10/30 秒之间选，存 localStorage；这纯粹是页面刷新频率，
+//     和采样节拍（后台固定约 10 秒一轮）没有任何关系，绝不为了凑它去改采样。
+const REFRESH_KEY = "ipq.refreshSec";
+const REFRESH_ALLOWED = [5, 10, 30];
+
+function loadRefreshSec() {
+  let v = 10;
+  try {
+    const raw = localStorage.getItem(REFRESH_KEY);
+    if (raw !== null && raw !== "") {
+      const n = Number(raw);
+      if (REFRESH_ALLOWED.includes(n)) v = n;
+    }
+  } catch (e) { /* 本地存储不可用就用默认 10 秒，不报错打断页面 */ }
+  state.refreshSec = v;
+  return v;
+}
+
+function saveRefreshSec(v) {
+  state.refreshSec = v;
+  try { localStorage.setItem(REFRESH_KEY, String(v)); } catch (e) { /* 忽略 */ }
+}
+
+function tick() {
+  const span = state.refreshSec || 10;
+  state.timer = (state.timer + 1) % span;
+  $("#refresh").textContent = (span - state.timer) + "s";
+  if (state.timer === 0) {
+    // 状态区很轻（不扫原始数据），按间隔补一次；一眼区和样张各自带在飞护栏。
+    // 刷新间隔只决定「页面多久拉一次」，后台采样节拍不受它影响。
+    pollState();
+    pollEye();
+    loadRaw();
+  }
+  const eng = state.lastState?.engine;
+  if (state.running && eng && eng.session) {
+    // 时长与轮数直接按 /api/state 的引擎态走秒，不等较慢的账本接口
+    $("#dur").textContent = fmtDur((Date.now() - new Date(eng.session.started_at).getTime()) / 1000);
+    $("#rounds").textContent = eng.round_seq ?? 0;
+  }
+}
+setInterval(tick, 1000);
+window.addEventListener("resize", () => {
+  document.querySelectorAll("#charts canvas").forEach((cv) => {
+    const id = cv.dataset.id;
+    const t = (state.lastState?.targets || []).find((x) => x.id === id);
+    drawChart(cv, state.series?.[id], !!(t && t.tcp_port));
+  });
+});
+
+(async function init() {
+  const sec = loadRefreshSec();
+  $("#selRefresh").value = String(sec);
+  $("#refresh").textContent = sec + "s";
+  await pollState();
+  await loadTargets();
+  await loadRaw();
+  await compare();
+  await pollEye();
+  tick();
+})();
+</script>
+</body>
+</html>

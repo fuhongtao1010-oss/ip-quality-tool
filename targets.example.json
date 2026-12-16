@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "id": "t-223.5.5.5",
+      "name": "本地基准（阿里公共 DNS）",
+      "ip": "223.5.5.5",
+      "tcp_port": null,
+      "role": "benchmark",
+      "profile": "标尺：只用来判断本地网络整轮是否异常，不参加排序、不给结论"
+    },
+    {
+      "id": "t-1.1.1.1-443",
+      "name": "Cloudflare 1.1.1.1",
+      "ip": "1.1.1.1",
+      "tcp_port": 443,
+      "role": "candidate",
+      "profile": "公共 DNS / 任播，延迟低但受路由影响，适合当参照"
+    },
+    {
+      "id": "t-203.0.113.10-443",
+      "name": "示例服务器 203.0.113.10",
+      "ip": "203.0.113.10",
+      "tcp_port": 443,
+      "role": "candidate",
+      "profile": "RFC 5737 文档保留段，示例用；换成你自己的目标 VPS IP 和端口"
+    }
+  ]
+}
